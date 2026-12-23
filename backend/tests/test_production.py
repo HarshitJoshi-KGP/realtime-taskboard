@@ -1,7 +1,6 @@
 """What the hosted app adds: private demos, limits, serving the frontend, host-style database addresses."""
 from datetime import datetime, timedelta, timezone
 
-import fakeredis.aioredis
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -14,17 +13,6 @@ from app.services import rate_limit
 from app.services.demo import delete_old_demos
 
 API = "/api/v1"
-
-
-@pytest.fixture(autouse=True)
-def redis(monkeypatch):
-    r = fakeredis.aioredis.FakeRedis(decode_responses=True)
-
-    async def get():
-        return r
-
-    monkeypatch.setattr(rate_limit, "get_redis", get)
-    return r
 
 
 @pytest.fixture

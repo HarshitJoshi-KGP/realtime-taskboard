@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import fakeredis.aioredis
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -25,6 +26,7 @@ from sqlalchemy.pool import NullPool
 from app.core.database import Base, get_db
 from app.core.security import pwd_context
 from app.main import app
+from app.services import rate_limit
 
 
 @pytest.fixture
@@ -119,3 +121,15 @@ async def client(session_maker, published):
 def fast_password_hashing():
     """bcrypt at production cost makes every signup ~0.3s; use the minimum for tests."""
     pwd_context.update(bcrypt__rounds=4)
+
+
+@pytest.fixture(autouse=True)
+def redis(monkeypatch):
+    """Rate limits start from zero in every test, even where a real Redis is running (as in CI)."""
+    r = fakeredis.aioredis.FakeRedis(decode_responses=True)
+
+    async def get():
+        return r
+
+    monkeypatch.setattr(rate_limit, "get_redis", get)
+    return r
