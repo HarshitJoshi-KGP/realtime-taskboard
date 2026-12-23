@@ -1,6 +1,7 @@
 # Realtime TaskBoard
 
 [![CI](https://github.com/HarshitJoshi-KGP/realtime-taskboard/actions/workflows/test.yml/badge.svg)](https://github.com/HarshitJoshi-KGP/realtime-taskboard/actions/workflows/test.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-16803c.svg)](https://realtime-taskboard-production-bdc882a4.up.railway.app)
 
 A collaborative Kanban board (Trello-lite) where everyone sees changes **instantly**. Built to show how to
 make a real-time, multi-user system correct under concurrency and horizontally scalable.
@@ -66,7 +67,10 @@ Migrations run automatically on backend start. Set `DEMO_MODE=true` on the backe
 The `Dockerfile` in the root builds one image in which FastAPI also serves the built frontend, so the app needs
 one web service, one PostgreSQL database and one Redis.
 
-On Render, choose **New → Blueprint**, pick this repository and paste a PostgreSQL address for `DATABASE_URL`.
+The live demo runs on Railway with a Neon database. Create a project from this repository, add a Redis service, and set
+`DATABASE_URL`, `REDIS_URL=${{Redis.REDIS_URL}}`, `SECRET_KEY`, `ENV=production`, `DEMO_MODE=true` and `PORT=10000`.
+
+On Render (which may ask for a card), choose **New → Blueprint**, pick this repository and paste a PostgreSQL address for `DATABASE_URL`.
 `render.yaml` sets up the rest, including a random `SECRET_KEY`. A Neon address works exactly as Neon shows it.
 
 ```bash
