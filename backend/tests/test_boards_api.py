@@ -153,3 +153,19 @@ async def test_activity_pagination(client):
     assert len(first) == 3
     rest = (await client.get(f"{base}?limit=50&cursor={first[-1]['id']}", headers=owner.headers)).json()
     assert rest and max(a["id"] for a in rest) < first[-1]["id"]
+
+
+async def test_due_date_can_be_set_and_cleared(client):
+    """Regression: the activity log could not store a date, so saving one failed with a 500."""
+    owner = await signup(client, "due")
+    board_id, lists = await make_board(client, owner)
+    card = await make_card(client, owner, board_id, lists[0])
+    url = f"/api/v1/boards/{board_id}/cards/{card['id']}"
+
+    r = await client.patch(url, json={"due_date": "2026-12-31T00:00:00Z", "version": 1}, headers=owner.headers)
+    assert r.status_code == 200 and r.json()["due_date"].startswith("2026-12-31")
+    acts = (await client.get(f"/api/v1/boards/{board_id}/activities", headers=owner.headers)).json()
+    assert acts[0]["meta"]["due_date"].startswith("2026-12-31")
+
+    r = await client.patch(url, json={"due_date": None, "version": 2}, headers=owner.headers)
+    assert r.status_code == 200 and r.json()["due_date"] is None

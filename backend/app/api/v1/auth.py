@@ -2,6 +2,7 @@ from datetime import timedelta
 from fastapi import APIRouter, HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.core.config import settings
@@ -17,7 +18,8 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(User).where((User.email == data.email) | (User.username == data.username))
     )
-    if result.scalar_one_or_none():
+    # The email and the username can belong to two different people, so there may be two rows.
+    if result.scalars().first():
         raise HTTPException(status_code=400, detail="Email or username already registered")
 
     user = User(
@@ -27,7 +29,11 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
         full_name=data.full_name,
     )
     db.add(user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:  # someone took the name between the check and the insert
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="Email or username already registered")
     await db.refresh(user)
     return user
 

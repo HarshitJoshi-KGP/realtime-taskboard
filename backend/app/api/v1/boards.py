@@ -102,7 +102,7 @@ async def update_board(
         action="board.updated",
         entity_type="board",
         entity_id=board_id,
-        meta=data.model_dump(exclude_unset=True),
+        meta=data.model_dump(exclude_unset=True, mode="json"),
     ))
     await db.commit()
     await db.refresh(board)
@@ -193,7 +193,7 @@ async def update_list(
         action="list.updated",
         entity_type="list",
         entity_id=list_id,
-        meta=data.model_dump(exclude_unset=True),
+        meta=data.model_dump(exclude_unset=True, mode="json"),
     ))
     await db.commit()
     await invalidate_board_cache(board_id)
@@ -360,7 +360,7 @@ async def update_card(
         action="card.updated",
         entity_type="card",
         entity_id=card_id,
-        meta=dump,
+        meta=data.model_dump(exclude_unset=True, mode="json"),  # dates must be JSON-safe
     ))
     await db.commit()
     await invalidate_board_cache(board_id)

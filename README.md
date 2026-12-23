@@ -79,7 +79,7 @@ npm run dev
 ## Testing
 
 ```bash
-# Backend: 60 tests. Uses a throwaway SQLite file by default, no services needed.
+# Backend: 62 tests. Uses a throwaway SQLite file by default, no services needed.
 cd backend && pytest
 
 # ...or against real Postgres, which is what CI does. The schema is built by running the
