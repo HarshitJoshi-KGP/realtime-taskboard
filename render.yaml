@@ -1,0 +1,30 @@
+# Render Blueprint: the app and its Redis, both on the free plan.
+# DATABASE_URL is the only value to paste in (a free Neon database works as copied).
+services:
+  - type: web
+    name: realtime-taskboard
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: taskboard-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: taskboard-redis
+    plan: free
+    region: singapore
+    ipAllowList: [] # reachable only from the app

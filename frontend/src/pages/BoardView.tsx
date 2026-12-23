@@ -20,6 +20,7 @@ import ListColumn from '../components/ListColumn'
 import CardModal from '../components/CardModal'
 import MembersPanel from '../components/MembersPanel'
 import ActivityFeed from '../components/ActivityFeed'
+import { getPartnerLink } from '../lib/session'
 import { Toasts, useToasts } from '../components/Toasts'
 
 interface Props {
@@ -42,6 +43,7 @@ export default function BoardView({ user, onLogout }: Props) {
   const [openCard, setOpenCard] = useState<Card | null>(null)
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [newListTitle, setNewListTitle] = useState('')
+  const partnerLink = getPartnerLink(boardId)
   const activityTimer = useRef<ReturnType<typeof setTimeout>>()
 
   const loadActivities = useCallback(async () => {
@@ -211,6 +213,12 @@ export default function BoardView({ user, onLogout }: Props) {
       {wsStatus === 'offline' && (
         <div className="banner banner-warn banner-top">
           Live updates are off. <button className="link" onClick={() => window.location.reload()}>Reload</button> or sign in again.
+        </div>
+      )}
+      {partnerLink && (
+        <div className="banner banner-info banner-top">
+          You are Asha. To see live updates, <a className="link" href={partnerLink} target="_blank" rel="noopener">open this board as Ben</a> in a
+          second window and put the two side by side.
         </div>
       )}
       {!canEdit && me && <div className="banner banner-info banner-top">You have view-only access to this board.</div>}

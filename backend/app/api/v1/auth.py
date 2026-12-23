@@ -1,5 +1,5 @@
 from datetime import timedelta
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, Request, status, Depends
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -8,13 +8,22 @@ from app.core.security import get_password_hash, verify_password, create_access_
 from app.core.config import settings
 from app.models.user import User
 from app.schemas.user import UserCreate, UserOut, Token
+from app.services.demo import is_demo_email
+from app.services.rate_limit import client_ip, count_of, over_limit, reset
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+MAX_WRONG_PASSWORDS = 10  # for one account in 15 minutes
+MAX_SIGNUPS = 20  # from one address in an hour
+
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(data: UserCreate, request: Request, db: AsyncSession = Depends(get_db)):
+    if is_demo_email(data.email):  # these accounts are deleted after a day
+        raise HTTPException(status_code=400, detail="Please use another email address")
+    if await over_limit(f"signup:{client_ip(request)}", MAX_SIGNUPS, 3600):
+        raise HTTPException(status_code=429, detail="Too many new accounts. Please try again later.")
     result = await db.execute(
         select(User).where((User.email == data.email) | (User.username == data.username))
     )
@@ -43,10 +52,16 @@ async def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(User).where(User.email == form_data.username.strip().lower()))
+    email = form_data.username.strip().lower()
+    failures = f"login:{email}"
+    if await count_of(failures) >= MAX_WRONG_PASSWORDS:
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Try again in 15 minutes.")
+    result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     if not user or not verify_password(form_data.password, user.hashed_password):
+        await over_limit(failures, MAX_WRONG_PASSWORDS, 15 * 60)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    await reset(failures)
     if not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
 

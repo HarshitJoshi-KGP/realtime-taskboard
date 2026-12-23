@@ -1,4 +1,5 @@
 import sys
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import ConfigDict, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
@@ -10,6 +11,20 @@ _INSECURE_KEYS = {
     "secret",
     "changeme",
 }
+
+
+def to_asyncpg_url(url: str) -> str:
+    """Accept the address a host such as Neon or Render shows, and turn it into the form asyncpg needs."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        return url
+    query = dict(parse_qsl(parts.query))
+    query.pop("channel_binding", None)  # asyncpg does not know this option
+    if "sslmode" in query:
+        query["ssl"] = query.pop("sslmode")
+    # This app keeps its own pool. Neon's shared pooler does not keep asyncpg's prepared statements.
+    netloc = parts.netloc.replace("-pooler.", ".", 1) if parts.netloc.endswith(".neon.tech") else parts.netloc
+    return urlunsplit(("postgresql+asyncpg", netloc, parts.path, urlencode(query), ""))
 
 
 class Settings(BaseSettings):
@@ -27,6 +42,11 @@ class Settings(BaseSettings):
     DATABASE_URL_SYNC: str = "postgresql://taskboard:taskboard@db:5432/taskboard"
     REDIS_URL: str = "redis://redis:6379/0"
 
+    # Shows "Try the demo" on the login page
+    DEMO_MODE: bool = False
+    # Built frontend. When it exists, the API serves it too.
+    FRONTEND_DIST: str = "static"
+
     SECRET_KEY: str = "change-me-in-production-use-openssl-rand-hex-32"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
@@ -36,6 +56,11 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "http://localhost:3000",
     ]
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def use_asyncpg(cls, v: str) -> str:
+        return to_asyncpg_url(v.strip())
 
     @field_validator("SECRET_KEY")
     @classmethod

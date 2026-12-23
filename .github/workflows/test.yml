@@ -63,3 +63,23 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t taskboard .
+      - name: Start it and open a demo board
+        run: |
+          docker network create net
+          docker run -d --name db --network net -e POSTGRES_PASSWORD=pw postgres:16-alpine
+          docker run -d --name redis --network net redis:7-alpine
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          docker run -d --name app --network net -p 10000:10000 -e DEMO_MODE=true \
+            -e SECRET_KEY="$(openssl rand -hex 32)" -e REDIS_URL=redis://redis:6379/0 \
+            -e DATABASE_URL=postgresql://postgres:pw@db/postgres taskboard
+          timeout 60 sh -c 'until curl -fs localhost:10000/health; do sleep 1; done' || { docker logs app; exit 1; }
+          curl -fs localhost:10000/login | grep -q 'id="root"'
+          curl -fs -X POST localhost:10000/api/v1/demo > demo.json
+          curl -fs -H "Authorization: Bearer $(jq -r .partner.access_token demo.json)" \
+            "localhost:10000/api/v1/boards/$(jq -r .board_id demo.json)" | jq -e '.lists | length == 3'

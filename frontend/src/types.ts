@@ -80,3 +80,10 @@ export interface AuthResponse {
   token_type: string
   user: User
 }
+
+/** Two signed-in people on one private board. */
+export interface DemoSession {
+  board_id: number
+  you: AuthResponse
+  partner: AuthResponse
+}

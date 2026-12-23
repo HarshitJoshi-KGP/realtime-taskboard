@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getToken } from '../lib/session'
 
 export type WsStatus = 'connecting' | 'live' | 'offline'
 
@@ -36,7 +37,7 @@ export function useWebSocket(
     let attempts = 0
 
     const connect = () => {
-      const token = localStorage.getItem('token')
+      const token = getToken()
       if (!token) {
         setStatus('offline')
         return

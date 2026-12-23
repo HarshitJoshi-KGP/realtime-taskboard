@@ -1,4 +1,5 @@
-import { Activity, AuthResponse, Board, BoardDetail, Card, List, Member, Role, User } from '../types'
+import { Activity, AuthResponse, Board, BoardDetail, Card, DemoSession, List, Member, Role, User } from '../types'
+import { clearSession, getToken } from '../lib/session'
 
 const API = '/api/v1'
 
@@ -35,17 +36,12 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong'): str
   return e instanceof ApiError ? e.detail : fallback
 }
 
-function getToken(): string | null {
-  return localStorage.getItem('token')
-}
-
 async function parse(res: Response): Promise<never | any> {
   if (res.ok) return res.status === 204 ? undefined : res.json()
   const body = await res.json().catch(() => ({ detail: res.statusText }))
   // An expired or revoked token: drop the session instead of failing silently.
   if (res.status === 401 && getToken()) {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+    clearSession()
     window.location.assign('/login')
   }
   throw new ApiError(res.status, body?.detail ?? body)
@@ -79,6 +75,9 @@ export const api = {
     })
     return parse(res)
   },
+
+  demoEnabled: () => request<{ enabled: boolean }>('/demo').then((d) => d.enabled),
+  startDemo: () => request<DemoSession>('/demo', json('POST')),
 
   getBoards: () => request<Board[]>('/boards'),
   getBoard: (id: number) => request<BoardDetail>(`/boards/${id}`),

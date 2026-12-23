@@ -34,3 +34,13 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class DemoStatus(BaseModel):
+    enabled: bool
+
+
+class DemoOut(BaseModel):
+    board_id: int
+    you: Token
+    partner: Token

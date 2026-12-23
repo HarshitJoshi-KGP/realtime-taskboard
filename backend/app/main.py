@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.core.spa import serve_frontend
 from app.api.v1 import api_router
 from app.services.redis_service import close_redis
 from app.websockets.manager import manager
@@ -35,3 +37,6 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": settings.PROJECT_NAME, "version": settings.VERSION}
+
+
+serve_frontend(app, Path(settings.FRONTEND_DIST))  # last, because it answers every other path
